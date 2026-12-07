@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: '20'
       - name: Install dependencies
-        run: npm ci
+        run: npm install
       - name: Build, sign and notarize macOS apps
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
