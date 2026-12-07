@@ -43,6 +43,7 @@ jobs:
         run: npm install
       - name: Build, sign and notarize macOS apps
         env:
+          DEBUG: electron-osx-sign*,electron-notarize*
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
