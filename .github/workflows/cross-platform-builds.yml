@@ -201,33 +201,10 @@ jobs:
   build-macos:
     name: Build macOS App (Intel and Apple Silicon)
     needs: bump-version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-        with:
-          ref: ${{ needs.bump-version.outputs.new_version }}
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v6.4.0
-        with:
-          node-version: '20'
-          
-      - name: Install Dependencies
-        run: npm install
-        
-      - name: Build macOS Application
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run build-macos
-        
-      - name: Upload macOS DMG
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name: Ooznest-macOS-App
-          path: |
-            dist/*.dmg
-            dist/*.dmg.blockmap
-            dist/latest-mac.yml
+    uses: ./.github/workflows/macos-release.yml
+    with:
+      ref: ${{ needs.bump-version.outputs.new_version }}
+    secrets: inherit
 
   build-linux:
     name: Build Linux App
@@ -281,6 +258,7 @@ jobs:
             output-artifacts/**/*.ipa
             output-artifacts/**/*.exe
             output-artifacts/**/*.dmg
+            output-artifacts/**/*.zip
             output-artifacts/**/*.AppImage
             output-artifacts/**/latest*.yml
             output-artifacts/**/*.blockmap
