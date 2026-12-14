@@ -443,6 +443,7 @@ async function handleMessage(data, ws) {
                 const result = await runFirmwareFlash({
                     baseDir: __dirname,
                     firmwareKey: data.firmwareKey,
+                    customFirmware: data.customFirmware,
                     previousPort: data.previousPort,
                     programmingPort: data.programmingPort,
                     log: (line) => ws.send(JSON.stringify({ type: 'firmwareFlashLog', line })),

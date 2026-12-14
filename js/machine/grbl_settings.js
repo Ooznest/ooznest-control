@@ -262,7 +262,7 @@ export class GrblSettings {
         if ([0, 1, 2, 3, 4, 5, 6].includes(type) || type === 'float' || type === 'mask') {
             const n = Number(value);
             if (!String(value).trim() || !Number.isFinite(n)) return 'Expected a finite number';
-            if ([0, 1, 2, 3, 4, 6].includes(type) && !Number.isInteger(n)) return 'Expected an integer';
+            if ([0, 1, 2, 3, 4, 5].includes(type) && !Number.isInteger(n)) return 'Expected an integer';
             if ([1, 2, 4].includes(type) && n < 0) return 'Mask cannot be negative';
             if (type === 0 && n !== 0 && n !== 1) return 'Expected 0 or 1';
             if (type === 3 && s.format && (n < 0 || n >= s.format.split(',').length)) return 'Invalid dropdown option';
@@ -278,7 +278,7 @@ export class GrblSettings {
             const root = document.createElement('div');
             root.id = 'settings-write-review';
             root.className = 'oz-modal hidden z-[1100] modal-radial-overlay';
-            root.innerHTML = '<div class="oz-modal__dialog w-full max-w-2xl" data-modal-panel><div class="oz-modal__header"><h3></h3><button type="button" data-modal-close aria-label="Close settings review">×</button></div><div class="oz-modal__body"></div><div class="oz-modal__footer oz-modal__footer--actions"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="button" class="btn btn-primary" id="settings-write-confirm">Confirm</button></div></div>';
+            root.innerHTML = '<div class="oz-modal__dialog w-full max-w-2xl" data-modal-panel><div class="oz-modal__header"><h3></h3><button type="button" data-modal-close aria-label="Close settings review">Ã—</button></div><div class="oz-modal__body"></div><div class="oz-modal__footer oz-modal__footer--actions"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="button" class="btn btn-primary" id="settings-write-confirm">Confirm</button></div></div>';
             document.body.appendChild(root);
             this.writeReviewRoot = root;
             this.writeReviewModal = registerModal(root);
@@ -289,9 +289,11 @@ export class GrblSettings {
         const cell = value => `<td style="padding:8px;border-top:1px solid #dbe4e5;overflow-wrap:anywhere">${value}</td>`;
         const rows = entries.map(e => `<tr>${cell(`$${escape(e.id)} ${escape(this.settings[e.id].label || '')}`)}${cell(escape(this._reviewValue(e.id, this.settings[e.id].val)))}${cell(escape(this._reviewValue(e.id, e.value)))}</tr>`).join('');
         root.querySelector('h3').textContent = title;
-        root.querySelector('.oz-modal__body').innerHTML = `<p>${entries.length} recognised values; ${skipped.length} skipped. Nothing has been written.</p><p style="margin:12px 0">${escape(metadata || 'Backup identity unavailable. Check that this is the correct machine and firmware.')}</p>${mismatch.length ? '<p><strong>Warning: backup identity differs from the connected controller.</strong></p>' : ''}<p style="margin:12px 0">Confirm only for the correct, safely stopped machine. Existing unsaved edits are preserved unless the matching value is accepted.</p><div style="max-height:45vh;overflow:auto"><table class="w-full text-left" style="table-layout:fixed"><thead><tr><th style="width:50%;padding:8px">Setting</th><th style="padding:8px">Current</th><th style="padding:8px">Proposed</th></tr></thead><tbody>${rows}</tbody></table>${skipped.map(e => `<p>$${escape(e.id)}: ${escape(e.reason)}</p>`).join('')}</div>`;
-        root.querySelectorAll('[data-modal-close]').forEach(b => { b.disabled = false; b.textContent = b.hasAttribute('aria-label') ? '×' : 'Cancel'; });
+        const backupDetails = title === 'Restore Settings' && metadata ? `<p style="margin-bottom:12px">${escape(metadata)}</p>` : '';
+        root.querySelector('.oz-modal__body').innerHTML = `${backupDetails}${mismatch.length ? '<p style="margin-bottom:12px"><strong>This backup is from a different machine or firmware.</strong></p>' : ''}<div style="max-height:45vh;overflow:auto"><table class="w-full text-left" style="table-layout:fixed"><thead><tr><th style="width:50%;padding:8px">Setting</th><th style="padding:8px">Current</th><th style="padding:8px">New value</th></tr></thead><tbody>${rows}</tbody></table>${skipped.map(e => `<p>$${escape(e.id)}: ${escape(e.reason)}</p>`).join('')}</div>`;
+        root.querySelectorAll('[data-modal-close]').forEach(b => { b.disabled = false; b.textContent = b.hasAttribute('aria-label') ? 'Ã—' : 'Cancel'; });
         const button = root.querySelector('#settings-write-confirm');
+        button.hidden = false;
         button.textContent = title === 'Restore Settings' ? 'Restore Settings' : 'Save Settings';
         button.disabled = !entries.length;
         const generation = this.connectionGeneration;
@@ -332,8 +334,8 @@ export class GrblSettings {
                 if (generation !== this.connectionGeneration || !this.ws.isConnected ||
                     (window.dro?.status && !['Idle', 'Alarm'].includes(window.dro.status))) break;
                 const invalid = this._validateSetting(entry.id, entry.value);
-                if (invalid) { rejected.push({ ...entry, response: invalid }); continue; }
-                body.textContent = `Writing $${entry.id} (${++attempted} of ${entries.length}); waiting for controller acknowledgement…`;
+                if (invalid) { rejected.push({ ...entry, response: invalid, notSent: true }); continue; }
+                body.textContent = `Writing $${entry.id} (${++attempted} of ${entries.length}); waiting for controller acknowledgementâ€¦`;
                 try {
                     const result = await this.ws.sendCommandWithAck(`$${entry.id}=${entry.value}`);
                     if (result.response === 'ok') {
@@ -354,10 +356,22 @@ export class GrblSettings {
             this.writing = false;
             const notSent = entries.length - accepted.length - rejected.length - unknown.length;
             const summary = `${accepted.length} accepted; ${rejected.length} rejected; ${unknown.length} unconfirmed; ${notSent} not sent.`;
-            body.innerHTML = `<p>${summary}</p>${stoppedReason ? `<p>${this._escape(stoppedReason)}</p>` : ''}${[...rejected, ...unknown].map(e => `<p>$${this._escape(e.id)}: ${this._escape(e.response)}</p>`).join('')}<p>Unconfirmed writes may have reached the controller. Reconnect or Refresh and verify before retrying. Rejected and unsent edits remain unsaved.</p>`;
+            const complete = accepted.length === entries.length;
+            const cell = value => `<td style="padding:8px;border-top:1px solid #dbe4e5;overflow-wrap:anywhere">${value}</td>`;
+            const rows = entries.map(entry => {
+                const rejection = rejected.find(result => result.id === entry.id);
+                const uncertain = unknown.find(result => result.id === entry.id);
+                const saved = accepted.some(result => result.id === entry.id);
+                const status = saved ? 'Accepted' : rejection ? 'Rejected' : uncertain ? 'Unconfirmed' : 'Not sent';
+                const response = saved ? 'ok' : rejection?.response || uncertain?.response || '—';
+                const command = `$${entry.id}=${this._reviewValue(entry.id, entry.value)}`;
+                return `<tr>${cell(`<code>${this._escape(command)}</code>`)}${cell(status)}${cell(this._escape(response))}</tr>`;
+            }).join('');
+            body.innerHTML = `<p role="status" style="margin-bottom:12px"><strong>${complete ? 'All settings saved successfully.' : 'Some settings were not saved.'}</strong></p><div style="max-height:45vh;overflow:auto"><table class="w-full text-left" style="table-layout:fixed"><thead><tr><th style="padding:8px;width:40%">Command</th><th style="padding:8px;width:25%">Result</th><th style="padding:8px">Response</th></tr></thead><tbody>${rows}</tbody></table></div>${stoppedReason ? `<p style="margin-top:12px">${this._escape(stoppedReason)}</p>` : ''}${unknown.length ? '<p style="margin-top:12px">Unconfirmed commands may have reached the controller. Reconnect or Refresh and verify before retrying.</p>' : ''}${rejected.length || notSent ? '<p style="margin-top:12px">Rejected and unsent edits remain unsaved.</p>' : ''}`;
             this.term.writeln(`> Settings: ${summary}`);
             root.querySelectorAll('[data-modal-close]').forEach(b => { b.disabled = false; if (!b.hasAttribute('aria-label')) b.textContent = 'Close'; });
             root.querySelector('#settings-write-confirm').disabled = true;
+            root.querySelector('#settings-write-confirm').hidden = true;
             this.writeReviewModal.options.closeOnEscape = true;
             this.writeReviewModal.options.closeOnBackdrop = true;
             this.render();
@@ -949,12 +963,12 @@ export class GrblSettings {
             return html;
         }
 
-        // 5: Float / Integer
-        if (s.type === 5 || s.type === 'float' || !s.type) {
+        // 5: Integer; 6: Decimal
+        if (s.type === 5 || s.type === 6 || s.type === 'float' || !s.type) {
             return `
                 <input type="number" class="input-field h-7 md:h-8 text-[11px] md:text-xs font-mono w-full px-1"
                     value="${val}"
-                    step="any"
+                    step="${s.type === 5 ? '1' : 'any'}"
                     ${s.min ? `min="${s.min}"` : ''}
                     ${s.max ? `max="${s.max}"` : ''}
                     oninput="window.grblSettings.update('${s.id}', this.value)">
