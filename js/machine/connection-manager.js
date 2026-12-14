@@ -379,6 +379,7 @@ export class ConnectionManager {
 
             this.backendWs.onopen = () => {
                 console.log("Remote Mirror: Success. Session Sync active.");
+                if (window.jobController) this.backendWs.send(JSON.stringify({ type: 'registerJobRunner' }));
                 this._connecting = null;
                 resolve();
             };
@@ -457,6 +458,18 @@ export class ConnectionManager {
 
     handleBackendMessage(msg) {
         switch (msg.type) {
+            case 'jobControl': {
+                const socket = this.backendWs;
+                Promise.resolve().then(() => {
+                    if (!window.jobController) throw new Error('Job runner is not ready');
+                    return window.jobController.handleApiCommand(msg.action, msg.arguments || {});
+                }).then(result => {
+                    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'jobControlResult', requestId: msg.requestId, result }));
+                }).catch(error => {
+                    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'jobControlResult', requestId: msg.requestId, error: error.message }));
+                });
+                break;
+            }
             case 'ports':
                 this.emit('ports', msg.data || []);
                 const select = document.getElementById('port-node');

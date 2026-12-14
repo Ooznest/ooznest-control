@@ -35,6 +35,41 @@ function reviewRoot() {
         querySelectorAll: s => s === 'button' ? [...buttons, confirm] : buttons };
 }
 
+test('Application settings are above controller settings and open while disconnected', () => {
+    const documentElement = { dataset: {} };
+    const saved = new Map();
+    const { Class, context } = load('js/machine/grbl_settings.js', 'GrblSettings', {
+        document: { documentElement, getElementById: () => null, querySelector: () => null },
+        localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
+        Event,
+        requestAnimationFrame: callback => callback(),
+    });
+    context.window.dispatchEvent = () => {};
+    const ws = bus();
+    ws.isConnected = false;
+    const instance = new Class(ws, { writeln() {} });
+    instance.tableContainer = {};
+    instance.render();
+    const { innerHTML } = instance.tableContainer;
+    assert.match(innerHTML, /Ooznest Control Settings[\s\S]*grblHAL Settings/);
+    assert.match(innerHTML, /Not Connected/);
+    instance.setActiveGroup('application');
+    instance.syncEmptyState();
+    assert.match(instance.tableContainer.innerHTML, /<h3[^>]+>Ooznest Control Settings<\/h3>/);
+    assert.match(instance.tableContainer.innerHTML, /<option value="cnc" selected>CNC Mode/);
+    assert.doesNotMatch(instance.tableContainer.innerHTML, /Actuator Coordinates/);
+    instance.setApplicationMode('actuator');
+    assert.match(instance.tableContainer.innerHTML, /Actuator Coordinates/);
+    assert.equal(documentElement.dataset.applicationMode, 'actuator');
+    assert.equal(new Class(ws, {}).applicationMode, 'actuator');
+    instance.setApplicationMode('cnc');
+    assert.doesNotMatch(instance.tableContainer.innerHTML, /Actuator Coordinates/);
+    assert.equal(documentElement.dataset.applicationMode, 'cnc');
+    instance.setActiveGroup('0');
+    assert.match(instance.tableContainer.innerHTML, /Not Connected/);
+    assert.deepEqual(ws.sent, []);
+});
+
 test('Refresh Cancel preserves pending edits and sends no discovery commands', () => {
     const { instance, ws, context } = settings();
     instance.pendingChanges = { '100': '401' };

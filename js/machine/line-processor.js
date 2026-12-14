@@ -92,6 +92,7 @@ class LineProcessor {
         if (!line) return;
         line = line.trim();
         this.lastRxAt = Date.now();
+        if (/^(Grbl|grblHAL)/i.test(line)) window.jobController?.handleApiStatus?.(line);
 
         window.uiManager?.handleFirmwareIdentification(line);
 
@@ -195,6 +196,7 @@ class LineProcessor {
 
         // Status reports
         if (line.startsWith('<')) {
+            window.jobController?.handleApiStatus?.(line);
             if (window.userRequestedStatus) {
                 window.term.writeln(line);
                 window.userRequestedStatus = false;

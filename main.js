@@ -9,6 +9,7 @@ const { SerialPort } = require('serialport');
 const { WebSocketServer } = require('ws');
 const { autoUpdater } = require('electron-updater');
 const { runFirmwareFlash } = require('./firmware-flash-backend.js');
+const jobApi = require('./job-api-backend.js').createJobApiRouter();
 const expressApp = express();
 const port = 8081; // Pick a port for the internal server
 expressApp.use(express.static(__dirname));
@@ -286,11 +287,13 @@ wss.on('connection', (ws) => {
     });
 
     ws.on('close', () => {
+        jobApi.disconnect(ws);
         console.log('Frontend disconnected');
     });
 });
 
 async function handleMessage(data, ws) {
+    if (jobApi.handle(data, ws)) return;
     switch (data.type) {
         case 'listPorts':
             try {

@@ -36,6 +36,9 @@ export class GrblSettings {
 
         // UI State
         this.activeGroupId = null;
+        this.applicationGroup = null;
+        this.applicationMode = localStorage.getItem('ooznest_application_mode') === 'actuator' ? 'actuator' : 'cnc';
+        this.actuatorCoordinates = localStorage.getItem('ooznest_actuator_coordinates') === 'travel' ? 'travel' : 'machine';
         this.searchQuery = "";
         this.tableContainer = null;
         this.renderTimeout = null;
@@ -54,7 +57,28 @@ export class GrblSettings {
     init(containerId) {
         this.tableContainer = document.getElementById(containerId);
         if (!this.tableContainer) return;
-        this.renderEmpty();
+        this._applyApplicationMode();
+        this.render();
+    }
+
+    setApplicationMode(mode) {
+        if (mode !== 'cnc' && mode !== 'actuator') return;
+        this.applicationMode = mode;
+        localStorage.setItem('ooznest_application_mode', mode);
+        this._applyApplicationMode();
+        this.render();
+    }
+
+    _applyApplicationMode() {
+        document.documentElement.dataset.applicationMode = this.applicationMode;
+        window.dispatchEvent(new Event('resize'));
+    }
+
+    setActuatorCoordinates(mode) {
+        if (!['machine', 'travel'].includes(mode) || this.actuatorCoordinates === mode) return;
+        this.actuatorCoordinates = mode;
+        localStorage.setItem('ooznest_actuator_coordinates', mode);
+        window.dispatchEvent(new Event('actuator-coordinates-changed'));
     }
 
     resetControllerData() {
@@ -72,7 +96,7 @@ export class GrblSettings {
 
     syncEmptyState() {
         if (!this.tableContainer || this.hasLoadedData()) return;
-        this.renderEmpty();
+        this.render();
     }
 
     _loadSettingChangeHistory() {
@@ -492,12 +516,14 @@ export class GrblSettings {
 
     setActiveGroup(id) {
         console.log('[setActiveGroup]', id, 'pending:', Object.keys(this.pendingChanges).length);
-        this.activeGroupId = id;
+        this.applicationGroup = id === 'application';
+        if (!this.applicationGroup) this.activeGroupId = id;
         this.searchQuery = "";
         requestAnimationFrame(() => this.render());
     }
 
     setSearchQuery(query) {
+        this.applicationGroup = null;
         this.searchQuery = query;
         this.render();
         setTimeout(() => {
@@ -542,13 +568,13 @@ export class GrblSettings {
 
     // --- Rendering ---
 
-    renderEmpty() {
+    _emptyControllerSettings() {
         const isConnected = !!this.ws?.isConnected;
         const icon = isConnected ? 'sliders-horizontal' : 'plug-zap';
         const title = isConnected ? 'Settings Not Loaded' : 'Not Connected';
         const message = isConnected ? 'Click "Refresh" to load settings.' : 'Please connect to load settings...';
 
-        this.tableContainer.innerHTML = `
+        return `
             <div class="flex items-center justify-center h-64">
                 <div class="flex flex-col items-center gap-2 text-center text-grey">
                     <i data-lucide="${icon}" class="w-8 h-8 text-grey"></i>
@@ -558,7 +584,6 @@ export class GrblSettings {
             </div>
         `;
 
-        if (window.lucide) window.lucide.createIcons();
     }
 
     render() {
@@ -573,8 +598,12 @@ export class GrblSettings {
         let settingsToDisplay = [];
         let displayTitle = "";
         let childGroups = [];
+        const isRootGroup = group => group.id === '0' || group.label?.toLowerCase() === 'root';
+        const groupLabel = group => isRootGroup(group) ? 'grblHAL Settings' : group.label;
 
-        if (this.searchQuery.trim().length > 0) {
+        if (this.applicationGroup) {
+            displayTitle = 'Ooznest Control Settings';
+        } else if (this.searchQuery.trim().length > 0) {
             // SEARCH MODE
             const q = this.searchQuery.toLowerCase();
             settingsToDisplay = Object.values(this.settings).filter(s => {
@@ -587,14 +616,14 @@ export class GrblSettings {
         } else {
             // GROUP MODE
             const activeGroup = this.groups[this.activeGroupId];
-            displayTitle = activeGroup ? activeGroup.label : (this.activeGroupId === 'ungrouped' ? 'Other' : 'Settings');
+            displayTitle = activeGroup ? groupLabel(activeGroup) : (this.activeGroupId === 'ungrouped' ? 'Other' : 'grblHAL Settings');
 
             // 1. Direct Settings
             settingsToDisplay = Object.values(this.settings).filter(s => s.groupId == this.activeGroupId);
 
             // 2. Subgroups
             childGroups = Object.values(this.groups)
-                .filter(g => g.parentId == this.activeGroupId)
+                .filter(g => g.parentId == this.activeGroupId && g.id != this.activeGroupId)
                 .sort((a, b) => parseInt(a.id) - parseInt(b.id));
         }
 
@@ -620,31 +649,34 @@ export class GrblSettings {
                 </div>
             </div>
             <div class="overflow-y-auto flex-1 bg-grey-bg p-2 md:p-3 space-y-2">
+                <button type="button" onclick="window.grblSettings.setActiveGroup('application')"
+                    class="settings-nav-item ${this.applicationGroup ? 'is-active' : ''} w-full text-left px-3 py-3 text-[10px] md:text-xs font-bold rounded-lg transition-all">
+                    Ooznest Control Settings
+                </button>
         `;
 
-        if (sortedGroups.length === 0) {
-            html += `<div class="text-xs text-grey p-2">No groups</div>`;
-        } else {
-            sortedGroups.forEach(g => {
-                const isActive = (g.id == this.activeGroupId) && (this.searchQuery === "");
-                const isSubGroup = g.parentId && g.parentId !== '0';
-                const indent = isSubGroup ? 'ml-4 md:ml-6 pl-4 md:pl-6' : '';
-                const prefix = isSubGroup ? '- ' : '';
-                const pendingCount = this._getPendingCount(g.id);
-                html += `
-                    <button onclick="window.grblSettings.setActiveGroup('${g.id}')"
-                        class="settings-nav-item ${isActive ? 'is-active' : ''} w-full text-left px-3 py-3 text-[10px] md:text-xs font-bold rounded-lg transition-all relative"
-                        title="${g.label}">
-                        <span class="truncate pr-6 ${indent}">${prefix}${g.label}</span>
-                        ${pendingCount > 0 ? `<span class="settings-nav-badge absolute right-2 top-1/2 -translate-y-1/2 text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded-full leading-none">${pendingCount}</span>` : ''}
-                    </button>
-                `;
-            });
+        if (!sortedGroups.some(isRootGroup)) {
+            sortedGroups.unshift({ id: '0', label: 'grblHAL Settings' });
         }
+        sortedGroups.forEach(g => {
+            const isActive = !this.applicationGroup && (g.id == (this.activeGroupId ?? '0')) && (this.searchQuery === "");
+            const isSubGroup = g.parentId && g.parentId !== '0';
+            const indent = isSubGroup ? 'ml-4 md:ml-6 pl-4 md:pl-6' : '';
+            const prefix = isSubGroup ? '- ' : '';
+            const pendingCount = this._getPendingCount(g.id);
+            html += `
+                <button onclick="window.grblSettings.setActiveGroup('${g.id}')"
+                    class="settings-nav-item ${isActive ? 'is-active' : ''} w-full text-left px-3 py-3 text-[10px] md:text-xs font-bold rounded-lg transition-all relative"
+                    title="${groupLabel(g)}">
+                    <span class="truncate ${pendingCount ? 'pr-6' : ''} ${indent}">${prefix}${groupLabel(g)}</span>
+                    ${pendingCount > 0 ? `<span class="settings-nav-badge absolute right-2 top-1/2 -translate-y-1/2 text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded-full leading-none">${pendingCount}</span>` : ''}
+                </button>
+            `;
+        });
 
         const hasUngrouped = Object.values(this.settings).some(s => !this.groups[s.groupId]);
         if (hasUngrouped) {
-            const isActive = ('ungrouped' == this.activeGroupId) && (this.searchQuery === "");
+            const isActive = !this.applicationGroup && this.activeGroupId === 'ungrouped' && this.searchQuery === "";
             const pendingCount = this._getPendingCount('ungrouped');
             html += `
                 <button onclick="window.grblSettings.setActiveGroup('ungrouped')"
@@ -669,6 +701,50 @@ export class GrblSettings {
 
         // Content Area
         let hasContent = false;
+        if (this.applicationGroup) {
+            hasContent = true;
+            html += `
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-white text-grey uppercase text-[9px] md:text-[10px] tracking-wider border-b border-grey-light">
+                        <tr>
+                            <th scope="col" class="px-4 py-2 bg-surface">Description</th>
+                            <th scope="col" class="px-4 py-2 bg-surface">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-grey-light">
+                        <tr class="hover:bg-grey-bg">
+                            <td class="px-4 py-3 text-grey-dark font-bold text-xs">
+                                <label for="application-mode">Mode</label>
+                            </td>
+                            <td class="px-4 py-3">
+                                <select id="application-mode" class="oz-select oz-select--compact text-[10px] md:text-xs w-full"
+                                    onchange="window.grblSettings.setApplicationMode(this.value)">
+                                    <option value="cnc" ${this.applicationMode === 'cnc' ? 'selected' : ''}>CNC Mode</option>
+                                    <option value="actuator" ${this.applicationMode === 'actuator' ? 'selected' : ''}>Actuator System Mode</option>
+                                </select>
+                            </td>
+                        </tr>
+                        ${this.applicationMode === 'actuator' ? `
+                        <tr class="hover:bg-grey-bg">
+                            <td class="px-4 py-3 text-grey-dark font-bold text-xs">
+                                <label for="actuator-coordinates">Actuator Coordinates</label>
+                            </td>
+                            <td class="px-4 py-3">
+                                <select id="actuator-coordinates" class="oz-select oz-select--compact text-[10px] md:text-xs w-full"
+                                    onchange="window.grblSettings.setActuatorCoordinates(this.value)">
+                                    <option value="machine" ${this.actuatorCoordinates === 'machine' ? 'selected' : ''}>Machine coordinates</option>
+                                    <option value="travel" ${this.actuatorCoordinates === 'travel' ? 'selected' : ''}>Travel from home</option>
+                                </select>
+                            </td>
+                        </tr>
+                        ` : ''}
+                    </tbody>
+                </table>
+            `;
+        } else if (!this.applicationGroup && !this.hasLoadedData() && !this.searchQuery) {
+            hasContent = true;
+            html += this._emptyControllerSettings();
+        }
         const subcategoryPanelClass = settingsToDisplay.length > 0
             ? 'p-4 bg-white border-b border-grey-light'
             : 'p-4 bg-white border-b border-grey-light flex-1';
@@ -682,16 +758,16 @@ export class GrblSettings {
 
             childGroups.forEach(g => {
                 const stats = this.getGroupStats(g.id);
-                // "3 Subgroups • 45 Settings" or just "12 Settings"
-                let metaText = `${stats.settings} Settings`;
-                if (stats.subgroups > 0) metaText = `${stats.subgroups} Subgroups • ` + metaText;
+                // "3 Subgroups â€¢ 45 Settings" or just "12 Settings"
+                let metaText = `${stats.settings} ${stats.settings === 1 ? 'Setting' : 'Settings'}`;
+                if (stats.subgroups > 0) metaText = `${stats.subgroups} Subgroups â€¢ ` + metaText;
 
                 const subPending = this._getPendingCount(g.id);
                 html += `
                     <button onclick="window.grblSettings.setActiveGroup('${g.id}')"
                         class="flex flex-col items-start p-3 bg-white border border-grey-light rounded-lg hover:border-primary hover:shadow-md hover:-translate-y-0.5 transition-all text-left group">
                         <span class="font-bold text-secondary-dark group-hover:text-primary-dark text-xs flex items-center gap-2">
-                            <i data-lucide="folder" style="width:14px;height:14px"></i> ${g.label}
+                            <i data-lucide="folder" style="width:14px;height:14px"></i> ${groupLabel(g)}
                             ${subPending > 0 ? `<span class="bg-primary text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">${subPending}</span>` : ''}
                         </span>
                         <span class="text-[9px] font-bold text-grey uppercase mt-1">${metaText}</span>
