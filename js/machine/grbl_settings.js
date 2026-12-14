@@ -302,7 +302,7 @@ export class GrblSettings {
             const root = document.createElement('div');
             root.id = 'settings-write-review';
             root.className = 'oz-modal hidden z-[1100] modal-radial-overlay';
-            root.innerHTML = '<div class="oz-modal__dialog w-full max-w-2xl" data-modal-panel><div class="oz-modal__header"><h3></h3><button type="button" data-modal-close aria-label="Close settings review">Ã—</button></div><div class="oz-modal__body"></div><div class="oz-modal__footer oz-modal__footer--actions"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="button" class="btn btn-primary" id="settings-write-confirm">Confirm</button></div></div>';
+            root.innerHTML = '<div class="oz-modal__dialog w-full max-w-2xl" data-modal-panel><div class="oz-modal__header"><h3></h3><button type="button" data-modal-close aria-label="Close settings review">×</button></div><div class="oz-modal__body"></div><div class="oz-modal__footer oz-modal__footer--actions"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="button" class="btn btn-primary" id="settings-write-confirm">Confirm</button></div></div>';
             document.body.appendChild(root);
             this.writeReviewRoot = root;
             this.writeReviewModal = registerModal(root);
@@ -315,7 +315,7 @@ export class GrblSettings {
         root.querySelector('h3').textContent = title;
         const backupDetails = title === 'Restore Settings' && metadata ? `<p style="margin-bottom:12px">${escape(metadata)}</p>` : '';
         root.querySelector('.oz-modal__body').innerHTML = `${backupDetails}${mismatch.length ? '<p style="margin-bottom:12px"><strong>This backup is from a different machine or firmware.</strong></p>' : ''}<div style="max-height:45vh;overflow:auto"><table class="w-full text-left" style="table-layout:fixed"><thead><tr><th style="width:50%;padding:8px">Setting</th><th style="padding:8px">Current</th><th style="padding:8px">New value</th></tr></thead><tbody>${rows}</tbody></table>${skipped.map(e => `<p>$${escape(e.id)}: ${escape(e.reason)}</p>`).join('')}</div>`;
-        root.querySelectorAll('[data-modal-close]').forEach(b => { b.disabled = false; b.textContent = b.hasAttribute('aria-label') ? 'Ã—' : 'Cancel'; });
+        root.querySelectorAll('[data-modal-close]').forEach(b => { b.disabled = false; b.textContent = b.hasAttribute('aria-label') ? '×' : 'Cancel'; });
         const button = root.querySelector('#settings-write-confirm');
         button.hidden = false;
         button.textContent = title === 'Restore Settings' ? 'Restore Settings' : 'Save Settings';
@@ -359,7 +359,7 @@ export class GrblSettings {
                     (window.dro?.status && !['Idle', 'Alarm'].includes(window.dro.status))) break;
                 const invalid = this._validateSetting(entry.id, entry.value);
                 if (invalid) { rejected.push({ ...entry, response: invalid, notSent: true }); continue; }
-                body.textContent = `Writing $${entry.id} (${++attempted} of ${entries.length}); waiting for controller acknowledgementâ€¦`;
+                body.textContent = `Writing $${entry.id} (${++attempted} of ${entries.length}); waiting for controller acknowledgement…`;
                 try {
                     const result = await this.ws.sendCommandWithAck(`$${entry.id}=${entry.value}`);
                     if (result.response === 'ok') {
@@ -758,9 +758,9 @@ export class GrblSettings {
 
             childGroups.forEach(g => {
                 const stats = this.getGroupStats(g.id);
-                // "3 Subgroups â€¢ 45 Settings" or just "12 Settings"
+                // "3 Subgroups • 45 Settings" or just "12 Settings"
                 let metaText = `${stats.settings} ${stats.settings === 1 ? 'Setting' : 'Settings'}`;
-                if (stats.subgroups > 0) metaText = `${stats.subgroups} Subgroups â€¢ ` + metaText;
+                if (stats.subgroups > 0) metaText = `${stats.subgroups} Subgroups • ` + metaText;
 
                 const subPending = this._getPendingCount(g.id);
                 html += `

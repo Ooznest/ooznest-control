@@ -3545,7 +3545,7 @@
         import { GCodeViewer } from './js/viewer/3dview.js?v=20260828a';
         import { ProbeHandler } from './js/machine/probe.js?v=tool-usage-1';
         import { SDCardHandler } from './js/features/sdcard.js?v=20260831a';
-        import { AlarmsAndErrors } from './js/ui/alarms_and_errors.js';
+        import { AlarmsAndErrors } from './js/ui/alarms_and_errors.js?v=z2-alarm-15-wiring';
         import { DROHandler } from './js/machine/dro.js?v=20260901a';
         import { GrblSettings } from './js/machine/grbl_settings.js?v=20261214-review3';
         import { ActuatorDashboard } from './js/features/actuator-dashboard.js?v=20261208-gallery';
@@ -3575,7 +3575,7 @@
         import './js/ui/console.js?v=2';
         import './js/editor/editor-integration.js';
         import './js/ui/camera-controls.js';
-        import './js/machine/line-processor.js?v=job-api-1';
+        import './js/machine/line-processor.js?v=error-command-1';
         import { ConnectionManager } from './js/machine/connection-manager.js?v=job-api-1';
 
         // Globals
@@ -3878,8 +3878,14 @@
             if (window.grblSettings?.syncEmptyState) window.grblSettings.syncEmptyState();
             window.dispatchEvent(new CustomEvent('machine-connection-changed', { detail: { connected: false } }));
         });
+        let rejectedCommand;
+        window.ws.on('command-result', ({ command, response }) => {
+            rejectedCommand = /^error:20$/i.test(response.trim()) ? command : undefined;
+        });
         window.ws.on('line', (line) => {
-            window.lineProcessor.processLine(line);
+            const command = rejectedCommand;
+            rejectedCommand = undefined;
+            window.lineProcessor.processLine(line, command);
             if (window.toolsHandler) window.toolsHandler.handleLine(line);
         });
         window.ws.on('sent', (line) => {

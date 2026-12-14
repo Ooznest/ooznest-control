@@ -88,7 +88,7 @@ class LineProcessor {
      * Process a line from serial input
      * @param {string} line - Line to process
      */
-    processLine(line) {
+    processLine(line, command) {
         if (!line) return;
         line = line.trim();
         this.lastRxAt = Date.now();
@@ -183,7 +183,7 @@ class LineProcessor {
                 code: Number(diagnostic[2])
             });
         }
-        const report = window.reporter.handleLine(line);
+        const report = window.reporter.handleLine(line, command);
         if (report) {
             if (typeof report === 'string') window.term.writeln(report);
             // Don't return for active alarm/error reports — job controller needs to see them
