@@ -88,7 +88,24 @@ jobs:
           cd cordova
           npx cordova-res ios --skip-config
           cordova platform add ios
-          xcodebuild archive -workspace platforms/ios/App.xcworkspace -scheme App -configuration Release -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_UUID" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ios-signing.keychain-db"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          project = Path('platforms/ios/App.xcodeproj/project.pbxproj')
+          def sign_app(match):
+              body = match.group(2)
+              if 'PRODUCT_BUNDLE_IDENTIFIER' not in body:
+                  return match.group(0)
+              settings = {'CODE_SIGN_STYLE': 'Manual', 'DEVELOPMENT_TEAM': os.environ['IOS_TEAM_ID'], 'CODE_SIGN_IDENTITY': 'Apple Distribution', 'PROVISIONING_PROFILE_SPECIFIER': os.environ['IOS_PROFILE_UUID']}
+              for key, value in settings.items():
+                  body = re.sub(r'\n\s*' + key + r'\s*=\s*[^;]+;', '', body)
+                  body += '\n\t\t\t\t' + key + ' = "' + value + '";'
+              return match.group(1) + body + match.group(3)
+          text, count = re.subn(r'(buildSettings = \{)(.*?)(\n\s*\};)', sign_app, project.read_text(), flags=re.S)
+          assert count and 'PROVISIONING_PROFILE_SPECIFIER = "' in text, 'App signing settings missing'
+          project.write_text(text)
+          PY
+          xcodebuild archive -workspace platforms/ios/App.xcworkspace -scheme App -configuration Release -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ios-signing.keychain-db"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" -exportPath "$RUNNER_TEMP/ios-export" -exportOptionsPlist "$RUNNER_TEMP/ios-export.plist"
           VERSION=$(node -p "require('../package.json').version")
           cp "$RUNNER_TEMP/ios-export/"*.ipa "ooznest-control-${VERSION}-iOS.ipa"
