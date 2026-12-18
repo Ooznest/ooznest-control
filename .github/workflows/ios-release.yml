@@ -26,6 +26,7 @@ permissions:
 jobs:
   ios:
     name: Sign iOS App Store package
+    # Before April 2027: build with Xcode 27 / iOS 27 SDK and raise deployment target to iOS 15.
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
