@@ -98,45 +98,12 @@ jobs:
     secrets: inherit
 
   build-ios:
-    name: Build iOS App
+    name: Build signed iOS App
     needs: bump-version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-        with:
-          ref: ${{ needs.bump-version.outputs.new_version }}
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v6.4.0
-        with:
-          node-version: '20'
-          
-      - name: Install Cordova & dependencies
-        run: |
-          npm install -g cordova
-          npm install
-          
-      - name: Build iOS Payload
-        run: |
-          npm run cordova-sync
-          cd cordova
-          npx cordova-res ios --skip-config || true
-          cordova platform add ios
-          cd platforms/ios
-          xcodebuild build -workspace App.xcworkspace -scheme App -configuration Debug -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-          cd ../..
-          
-          # Package .app into .ipa for sideloading
-          mkdir -p Payload
-          cp -r platforms/ios/build/Build/Products/Debug-iphoneos/*.app Payload/
-          VERSION=$(node -p "require('../package.json').version")
-          zip -r ooznest-control-${VERSION}-iOS.ipa Payload/
-          
-      - name: Upload iOS App
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name: Ooznest-iOS-IPA
-          path: cordova/*.ipa
+    uses: ./.github/workflows/ios-release.yml
+    with:
+      ref: ${{ needs.bump-version.outputs.new_version }}
+    secrets: inherit
 
   build-windows:
     name: Build Windows App
