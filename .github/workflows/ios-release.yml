@@ -26,8 +26,7 @@ permissions:
 jobs:
   ios:
     name: Sign iOS App Store package
-    # Before April 2027: build with Xcode 27 / iOS 27 SDK and raise deployment target to iOS 15.
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6.0.2
@@ -36,6 +35,13 @@ jobs:
       - uses: actions/setup-node@v6.4.0
         with:
           node-version: '22'
+      - name: Verify Xcode and iOS SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK_VERSION"
+          test "${SDK_VERSION%%.*}" -ge 27
       - name: Install Cordova and dependencies
         run: |
           npm install -g cordova
@@ -106,7 +112,7 @@ jobs:
           assert count and 'PROVISIONING_PROFILE_SPECIFIER = "' in text, 'App signing settings missing'
           project.write_text(text)
           PY
-          xcodebuild archive -workspace platforms/ios/App.xcworkspace -scheme App -configuration Release -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ios-signing.keychain-db"
+          xcodebuild archive -workspace platforms/ios/App.xcworkspace -scheme App -configuration Release -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" IPHONEOS_DEPLOYMENT_TARGET=15.0 OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ios-signing.keychain-db"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Ooznest.xcarchive" -exportPath "$RUNNER_TEMP/ios-export" -exportOptionsPlist "$RUNNER_TEMP/ios-export.plist"
           VERSION=$(node -p "require('../package.json').version")
           cp "$RUNNER_TEMP/ios-export/"*.ipa "ooznest-control-${VERSION}-iOS.ipa"
@@ -118,6 +124,12 @@ jobs:
           for app in "$RUNNER_TEMP/ios-verify/Payload/"*.app; do
             codesign --verify --deep --strict --verbose=2 "$app"
             test -f "$app/embedded.mobileprovision"
+            SDK=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$app/Info.plist")
+            MIN_IOS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")
+            echo "Exported app SDK: $SDK; minimum iOS: $MIN_IOS"
+            SDK_MAJOR=${SDK#iphoneos}
+            test "${SDK_MAJOR%%.*}" -ge 27
+            test "${MIN_IOS%%.*}" -ge 15
           done
       - uses: actions/upload-artifact@v7.0.1
         with:
