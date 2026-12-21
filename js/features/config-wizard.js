@@ -650,6 +650,12 @@ export class ConfigWizard {
             .map(({ id, option }) => [`$${id}`, { name: option.name, value: option.value }]));
     }
 
+    _getSpindleConfigLines() {
+        return this._selectedToolheads().some(({ id, option }) => id !== '512' && option?.profile === 'mafell-digital')
+            ? ['$30=25000', '$31=4000', '$34=0', '$35=0', '$36=100']
+            : [];
+    }
+
     _toolheadProfile() {
         const selected = this._selectedToolheads();
         return {
@@ -837,7 +843,8 @@ export class ConfigWizard {
         if (machine) {
             const configLines = this._getMachineConfig(machine).split('\n').filter(l => l.trim());
             const defaultLines = ['$1=255', '$4=0', '$9=5', '$10=511', '$22=3', '$32=1', '$40=1', '$300=Workbee', '$650=1', '$709=17', '$753=4'];
-            const toolheadLines = Object.entries(assignments).map(([setting, info]) => `${setting}=${info.value}`);
+            const toolheadLines = Object.entries(assignments).map(([setting, info]) => `${setting}=${info.value}`)
+                .concat(this._getSpindleConfigLines());
             const totalSettings = configLines.length + wifiLines.length + defaultLines.length + toolheadLines.length;
             html += `<div class="mt-3"><p class="text-[10px] font-bold text-grey-dark uppercase tracking-wider mb-1">Grbl Settings to apply (${totalSettings} settings)</p>`;
             html += `<div class="bg-white border border-grey-light rounded-lg p-2 max-h-32 overflow-y-auto text-[10px] font-mono text-grey-dark leading-relaxed">`;
@@ -1121,6 +1128,9 @@ export class ConfigWizard {
             const assignments = this._computeToolheadAssignments();
             for (const [setting, info] of Object.entries(assignments)) {
                 await sendSetting(`${setting}=${info.value}`);
+            }
+            for (const line of this._getSpindleConfigLines()) {
+                await sendSetting(line);
             }
 
             // Enable probe ($6=1)

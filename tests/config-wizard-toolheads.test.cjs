@@ -140,6 +140,20 @@ test('Applies exact indexes with acknowledgements and never writes WebUI timeout
     assert.equal(profile.additional.value, 2);
 });
 
+test('Mafell Portal settings appear in review and are applied exactly once', async () => {
+    const { wizard, writes } = load();
+    await wizard._loadToolheadOptions();
+    select(wizard, '395', 'mafell-digital');
+    const expected = ['$30=25000', '$31=4000', '$34=0', '$35=0', '$36=100'];
+    for (const line of expected) assert.ok(wizard._renderApplyStep().includes(line));
+    await wizard._applyConfig();
+    for (const line of expected) assert.equal(writes.filter(command => command === line).length, 1);
+    for (const profile of ['mafell-manual', 'workbee-router-head', 'vfd-0-10v']) {
+        select(wizard, '395', profile);
+        assert.equal(wizard._getSpindleConfigLines().length, 0);
+    }
+});
+
 test('A rejected assignment stops without reporting success or resetting', async () => {
     const { wizard, ws, writes } = load();
     await wizard._loadToolheadOptions();
