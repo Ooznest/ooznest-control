@@ -1201,6 +1201,12 @@ export class ConfigWizard {
             const prbCode = probeCodes[this.wizardData.probeType] || 'A';
             const wbCode = `WB${szCode}${dustCode}${encCode}${spCode}${lasCode}${prbCode}${catCode}`;
             await sendSetting(`$I=${wbCode}`);
+            window.appAnalytics?.('configuration applied', {
+                machine_family: machine.category,
+                machine_size: /^\d+x\d+$/.test(sizePart) ? sizePart : 'custom',
+                spindle: th.spindle,
+                probe: this.wizardData.probeType
+            });
 
             this._showWizardStatus('All settings applied! Performing soft reset...', 'success');
 

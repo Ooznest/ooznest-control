@@ -1,4 +1,4 @@
-'use strict';
+import './analytics.js';
 
 (() => {
   const endpoint = 'https://api.github.com/repos/Ooznest/ooznest-control/releases/latest';
@@ -55,6 +55,9 @@
           link.className = 'download-button';
           link.href = asset.browser_download_url;
           const arch = architecture(asset.name);
+          link.dataset.analyticsDownload = platform;
+          link.dataset.architecture = arch || 'unknown';
+          link.dataset.releaseVersion = /^v?\d+\.\d+\.\d+$/.test(release.tag_name) ? release.tag_name : 'unknown';
           const label = platform === 'mac' ? { ARM64: 'Apple Silicon', x64: 'Intel' }[arch] || arch : arch;
           link.textContent = platform === 'mac' && ['Apple Silicon', 'Intel'].includes(label)
             ? `Download for ${label}${label === 'Intel' ? ' Mac' : ''}`

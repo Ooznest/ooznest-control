@@ -318,7 +318,9 @@ class JobController {
 
     finishGCodeStream() {
         this.apiJob.state = 'completed';
-        if (this.gcodeStreamer.active) window.appAnalytics?.('job completed', { source: 'stream' });
+        if (this.gcodeStreamer.active) window.appAnalytics?.(this.apiJob.remote ? 'job completed' : 'job stream finished', {
+            source: 'stream', completion_basis: this.apiJob.remote ? 'controller_idle_after_stream' : 'stream_acknowledged'
+        });
         this._resetStreamState();
         window.term.writeln('\x1b[32m[Job Stream] Complete.\x1b[0m');
         this.resetJobUI();

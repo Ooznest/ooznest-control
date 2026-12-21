@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const base = 'https://github.com/Ooznest/ooznest-control/releases/download/v1/';
-const source = name => fs.readFileSync(path.join(__dirname, '../download/', name), 'utf8');
+const source = name => fs.readFileSync(path.join(__dirname, '../download/', name), 'utf8').replace(/^import .*;\r?\n/gm, '');
 const asset = name => ({ name, size: 1024, browser_download_url: base + name });
 function element() {
-  return { hidden: false, textContent: '', children: [], listeners: {}, classList: { add() {} }, addEventListener(event, fn) { this.listeners[event] = fn; }, replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
+  return { dataset: {}, hidden: false, textContent: '', children: [], listeners: {}, classList: { add() {} }, addEventListener(event, fn) { this.listeners[event] = fn; }, replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
 }
 async function landing(response) {
   const status = element(), retry = element();
@@ -57,7 +57,7 @@ test('all direct routes resolve the intended package and retain a manual fallbac
     const dataset = { platform: html.match(/data-platform="(.*?)"/)[1], arch: html.match(/data-arch="(.*?)"/)?.[1] };
     const elements = { status: element(), installer: element(), retry: element() };
     let destination;
-    await vm.runInNewContext(source('direct.js'), { document: { body: { dataset }, getElementById: id => elements[id] }, location: { search: '', replace: url => { destination = url; } }, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, fetch: async () => ({ ok: true, json: async () => ({ assets: names.map(asset) }) }) });
+    await vm.runInNewContext(source('direct.js'), { window: {}, document: { body: { dataset }, getElementById: id => elements[id] }, location: { search: '', replace: url => { destination = url; } }, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, fetch: async () => ({ ok: true, json: async () => ({ assets: names.map(asset) }) }) });
     assert.equal(destination, base + expected, route);
     assert.equal(elements.installer.href, destination);
     assert.equal(elements.installer.hidden, false);

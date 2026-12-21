@@ -26,11 +26,14 @@ body{font:17px/1.65 system-ui,sans-serif;color:#243b40;background:#f5f8f7;margin
 <ul>
 <li>A randomly generated installation identifier and session identifier, event timestamps, operating system, app version and whether you use the web, desktop or mobile app.</li>
 <li>App opens, selected tools and viewer options, jog requests, job starts, completion and stops, job statistics, and firmware update outcomes.</li>
+<li>Download-page visits and installer or store selections, including platform and release version. A download selection does not confirm that the file finished downloading or that the app was installed.</li>
 <li>Connection method and outcome, USB/Ethernet/Wi-Fi connection type, controller family and firmware version, and numeric controller alarm or error codes.</li>
 <li>Macro command categories, such as G-code command numbers, without their coordinate values or the full macro text.</li>
 <li>Your IP address as part of the network request, which PostHog can use to derive approximate location when the app opens. The web version can also report its page address without query parameters or fragments. The app does not request GPS location.</li>
 </ul>
 <p>Analytics requests use HTTPS. Identifiers are pseudonymous: they distinguish installations and sessions without requiring your name or email. They are not advertising IDs. The app does not include advertising or session replay.</p>
+<p>Download pages offer a separate choice for click and scroll maps. If you allow this, PostHog collects interaction positions on those public pages. Input values, page text and element attributes are masked. This does not enable maps or recording inside the controller app. You can change the download-page choice using Privacy settings.</p>
+<p>A browser, another device, a separate app installation, cleared storage or renewed consent may each have a different identifier. We do not use fingerprinting to link them. Analytics therefore counts consenting installations or browsers, rather than a verified number of individual customers.</p>
 <h2>Your choice and deletion</h2>
 <p>You can decline analytics when asked, or turn it off later in <strong>Settings → Privacy</strong>. Turning it off stops new analytics requests, cancels pending requests and removes the installation identifier from the app's stored consent record. Turning it on again creates a new identifier. This does not automatically delete events already received.</p>
 <p>For access, correction or deletion requests, contact <a href="mailto:help@ooznest.co.uk">help@ooznest.co.uk</a>. Tell us that your request concerns Ooznest Control. We may need further information to identify the relevant records because app analytics is not linked to an account or email address. Clearing app storage or uninstalling removes locally stored preferences and identifiers, subject to your device's backup settings.</p>

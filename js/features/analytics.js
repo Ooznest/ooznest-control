@@ -1,29 +1,16 @@
 import { registerModal } from '../ui/modal.js';
 
-// Set this to the public project token from the Ooznest PostHog EU project.
-const projectToken = 'phc_CrMGPrEUx5fGfBEGsYUGUAMhqeK53peawNxrwYSTByHd';
-const configured = projectToken.startsWith('phc_');
-const noticeVersion = 8;
-const consentKey = 'ooznest.analytics-consent';
+import { consentKey, noticeVersion, readConsent, createAnalyticsTransport } from './analytics-transport.js';
+
+const configured = true;
 const modal = registerModal('analytics-consent');
 const allow = document.getElementById('analytics-allow');
 const decline = document.getElementById('analytics-decline');
 const status = document.getElementById('analytics-status');
-const pendingRequests = new Set();
+const transport = createAnalyticsTransport('app');
 let reportedOpen = false;
-let sessionId;
+const analyticsJobs = new Map();
 const runtime = window.electron?.isElectron ? 'electron' : window.cordova ? 'cordova' : 'web';
-
-function readConsent() {
-    try {
-        const choice = JSON.parse(localStorage.getItem(consentKey));
-        if (choice?.version === noticeVersion && typeof choice.allowed === 'boolean' &&
-            (!choice.allowed || typeof choice.installationId === 'string')) return choice;
-    } catch {
-        // If storage is unavailable, analytics stays off.
-    }
-    return null;
-}
 
 function reportOpen() {
     if (reportedOpen || !capture('app opened')) return;
@@ -34,40 +21,35 @@ function reportOpen() {
 }
 
 function capture(event, properties = {}) {
-    const choice = readConsent();
-    if (!configured || choice?.allowed !== true) return false;
-    sessionId ??= crypto.randomUUID();
-    const agent = navigator.userAgent;
-    const os = /Android/i.test(agent) ? 'Android' : /iPhone|iPad|iPod/i.test(agent) ? 'iOS'
-        : /Windows/i.test(agent) ? 'Windows' : /Macintosh/i.test(agent) ? 'macOS'
-        : /Linux/i.test(agent) ? 'Linux' : 'Other';
-    const request = new AbortController();
-    pendingRequests.add(request);
-    void fetch('https://eu.i.posthog.com/i/v0/e', {
-        method: 'POST',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: request.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            api_key: projectToken,
-            event,
-            properties: {
-                ...properties,
-                app_edition: 'grblhal',
-                app_version: document.title.match(/\bv?(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)$/)?.[1],
-                runtime,
-                os,
-                distinct_id: choice.installationId,
-                $session_id: sessionId,
-                $os: os,
-                $process_person_profile: event === 'app opened' || event === '$pageview',
-                $geoip_disable: event !== 'app opened' && event !== '$pageview'
+    if (readConsent()?.allowed !== true) return false;
+    const source = properties.source;
+    if (event === 'job started') analyticsJobs.set(source, { id: crypto.randomUUID(), started: Date.now() });
+    if (event.startsWith('job ') || event === 'SD job returned idle') {
+        const job = analyticsJobs.get(source);
+        properties = { ...properties, job_id: job?.id, start_observed: !!job,
+            duration_seconds: job ? Math.max(0, Math.round((Date.now() - job.started) / 1000)) : undefined };
+    }
+    if (!transport.capture(event, properties)) return false;
+    // Record meaningful active days without sending a background heartbeat.
+    if (event !== '$pageview') {
+        const choice = readConsent();
+        const day = new Date().toISOString().slice(0, 10);
+        try {
+            const key = 'ooznest.analytics-milestones';
+            let state = JSON.parse(localStorage.getItem(key));
+            if (state?.owner !== choice.installationId) state = { owner: choice.installationId };
+            if (!state.firstOpen) {
+                transport.capture('app first observed');
+                state.firstOpen = day;
             }
-        })
-    }).catch(() => {}).finally(() => {
-        pendingRequests.delete(request);
-    });
+            if (state.activeDay !== day) {
+                transport.capture('app active day');
+                state.activeDay = day;
+            }
+            localStorage.setItem(key, JSON.stringify(state));
+        } catch { /* Missing local milestones must not block the app. */ }
+    }
+    if (['job completed', 'job stream finished', 'job aborted', 'job observation lost', 'SD job returned idle'].includes(event)) analyticsJobs.delete(source);
     return true;
 }
 
@@ -101,12 +83,15 @@ function showConsent() {
 function saveConsent(allowed) {
     if (allowed && allow.disabled) return;
     if (!allowed) {
-        sessionId = undefined;
+        transport.cancel();
         reportedOpen = false;
-        for (const request of pendingRequests) request.abort();
+        analyticsJobs.clear();
     }
     try {
-        if (!allowed) localStorage.removeItem(consentKey);
+        if (!allowed) {
+            localStorage.removeItem(consentKey);
+            localStorage.removeItem('ooznest.analytics-milestones');
+        }
         localStorage.setItem(consentKey, JSON.stringify({
             allowed,
             installationId: allowed ? crypto.randomUUID() : undefined,
@@ -114,12 +99,13 @@ function saveConsent(allowed) {
             recordedAt: new Date().toISOString()
         }));
     } catch {
+        transport.cancel();
         status.textContent = 'Could not save your choice. Analytics is off for this session.';
         reportedOpen = true;
         return;
     }
     modal.hide();
-    if (allowed) reportOpen();
+    if (allowed) { transport.resume(); reportOpen(); }
 }
 
 modal.root.addEventListener('keydown', (event) => {
@@ -136,7 +122,7 @@ decline.addEventListener('click', () => saveConsent(false));
 allow.addEventListener('click', () => saveConsent(true));
 window.addEventListener('storage', (event) => {
     if ((event.key === consentKey || event.key === null) && readConsent()?.allowed !== true) {
-        for (const request of pendingRequests) request.abort();
+        transport.cancel();
     }
 });
 

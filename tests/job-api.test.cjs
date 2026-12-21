@@ -50,6 +50,19 @@ test('Completion requires queue drain and a subsequent Idle report, not the last
     assert.equal(c.getApiStatus().active, false);
 });
 
+test('analytics distinguishes streamed commands from controller-confirmed completion', () => {
+    for (const remote of [false, true]) {
+        const { controller: c, window: w } = setup();
+        const events = [];
+        w.appAnalytics = (event, properties) => events.push({ event, ...properties });
+        c.apiJob.remote = remote;
+        c.gcodeStreamer.active = true;
+        c.finishGCodeStream();
+        assert.equal(events[0].event, remote ? 'job completed' : 'job stream finished');
+        assert.equal(events[0].completion_basis, remote ? 'controller_idle_after_stream' : 'stream_acknowledged');
+    }
+});
+
 test('API cannot load, run or inject individual commands into an active job', async () => {
     const { controller: c } = setup();
     await c.handleApiCommand('load', { content: 'G4 P1' });

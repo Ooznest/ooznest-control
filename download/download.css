@@ -34,3 +34,5 @@ summary { cursor: pointer; color: #004c5b; }
   .downloads, .extra-grid { grid-template-columns: 1fr; }
   .notice { padding: 16px; }
 }
+.analytics-choice { margin: 20px auto; padding: 20px; max-width: 900px; border: 1px solid #d8e5e7; border-radius: 12px; background: #fff; color: #004c5b; } .analytics-choice[hidden] { display: none; } .analytics-choice button { display: inline-block; margin-right: 12px; cursor: pointer; } .analytics-choice label { display: block; margin-top: 12px; } .analytics-choice #download-analytics-decline { background: white; border: 1px solid #449d9f; color: #004c5b; } .analytics-settings { margin: 20px auto; font-size: 13px; cursor: pointer; }
+.analytics-choice { position: fixed; z-index: 1000; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(900px, calc(100% - 32px)); box-sizing: border-box; max-height: 50vh; overflow: auto; box-shadow: 0 8px 32px #004c5b33; margin: 0; }

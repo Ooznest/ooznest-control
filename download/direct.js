@@ -1,4 +1,4 @@
-'use strict';
+import './analytics.js';
 
 (async () => {
   const status = document.getElementById('status');
@@ -43,6 +43,11 @@
     link.textContent = 'Download ' + installer.name;
     link.hidden = false;
     status.textContent = 'Your download is starting. If it does not start, use the link below.';
+    window.downloadAnalytics?.('download selected', {
+      platform, architecture: architecture || (/arm64/i.test(installer.name) ? 'arm64' : /x64|x86_64/i.test(installer.name) ? 'x64' : 'unknown'),
+      release_version: /^v?\d+\.\d+\.\d+$/.test(release.tag_name) ? release.tag_name : 'unknown',
+      route: 'direct', destination: 'github', automatic: true
+    });
     location.replace(installer.browser_download_url);
   } catch {
     status.textContent = 'Could not start the download. Please check your connection and try again.';
