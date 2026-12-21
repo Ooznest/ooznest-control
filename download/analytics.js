@@ -11,7 +11,7 @@ const panel = document.createElement('section');
 panel.className = 'analytics-choice';
 panel.setAttribute('aria-label', 'Optional analytics');
 panel.innerHTML = `<p><strong>Help improve Ooznest Control?</strong> Optional usage statistics help us improve the app and downloads.</p><p id="download-analytics-status" role="status"></p>
-<details><summary>Analytics details</summary><p>We use PostHog in the EU to count visits, download choices and app use with a random installation ID. PostHog receives your IP address. Download clicks do not tell us whether an installation completed. <a href="${new URL('privacy.html', import.meta.url).href}">Privacy policy</a></p></details>
+<details><summary>Analytics details</summary><p>We use PostHog in the EU to count visits, download choices and app use with a random installation ID. In the app, board models and a derived controller ID help recognise the same CNC across devices; the raw MAC stays on your device. PostHog receives your IP address. Download clicks do not tell us whether an installation completed. <a href="${new URL('privacy.html', import.meta.url).href}">Privacy policy</a></p></details>
 <label><input type="checkbox" id="download-heatmaps"> Also allow click and scroll maps on download pages</label>
 <p><button type="button" id="download-analytics-decline">Decline</button> <button type="button" id="download-analytics-allow">Allow analytics</button></p>`;
 const settings = document.createElement('button');

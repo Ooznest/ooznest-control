@@ -1026,6 +1026,7 @@ export class ConnectionManager {
     }
 
     handleConnect() {
+        window.resetAnalyticsController?.();
         this._setConnectingState(false);
         this.clearPendingState();
         this.isGrblHAL = false;
@@ -1043,6 +1044,7 @@ export class ConnectionManager {
     }
 
     handleDisconnect() {
+        window.resetAnalyticsController?.();
         this._setConnectingState(false);
         this._connectionGeneration++;
         this.clearPendingState();

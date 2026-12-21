@@ -1,6 +1,6 @@
 // Shared consent and transport for the app and its download pages.
 export const consentKey = 'ooznest.analytics-consent';
-export const noticeVersion = 8;
+export const noticeVersion = 9;
 export const projectToken = 'phc_CrMGPrEUx5fGfBEGsYUGUAMhqeK53peawNxrwYSTByHd';
 
 export function readConsent() {

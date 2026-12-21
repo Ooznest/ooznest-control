@@ -11,6 +11,62 @@ const transport = createAnalyticsTransport('app');
 let reportedOpen = false;
 const analyticsJobs = new Map();
 const runtime = window.electron?.isElectron ? 'electron' : window.cordova ? 'cordova' : 'web';
+let controller = {};
+let controllerTimer;
+let controllerGeneration = 0;
+let lastControllerReport;
+
+function controllerProperties() {
+    if (!window.ws?.isConnected) return {};
+    const choice = readConsent();
+    if (choice?.allowed !== true) return {};
+    const board = controller.board || 'unknown';
+    return { controller_board: board,
+        controller_id: controller.id || `installation:${choice.installationId}:${board}`,
+        controller_identity_basis: controller.id ? 'mac_sha256' : 'installation_board' };
+}
+
+async function reportController() {
+    if (readConsent()?.allowed !== true || !window.ws?.isConnected) return;
+    const generation = controllerGeneration;
+    const owner = readConsent().installationId;
+    const mac = controller.mac;
+    if (mac && !controller.id && crypto.subtle) {
+        try {
+            const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ooznest-controller:v1:${mac}`));
+            if (generation !== controllerGeneration || mac !== controller.mac || readConsent()?.installationId !== owner) return;
+            controller.id = 'mac:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        } catch { /* Without secure hashing, use the installation fallback. Never send the MAC. */ }
+    }
+    if (generation !== controllerGeneration || readConsent()?.installationId !== owner) return;
+    const properties = controllerProperties();
+    const key = JSON.stringify(properties);
+    if (properties.controller_id && key !== lastControllerReport && capture('controller observed', properties)) lastControllerReport = key;
+}
+
+window.resetAnalyticsController = () => {
+    clearTimeout(controllerTimer);
+    controllerGeneration++;
+    controller = {};
+    lastControllerReport = undefined;
+};
+window.reportAnalyticsControllerLine = line => {
+    if (!window.ws?.isConnected) return;
+    const board = line.match(/^\[BOARD:([A-Za-z0-9][A-Za-z0-9 ._()+/@-]{0,95})\]$/i);
+    const mac = line.match(/^\[MAC:((?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2})\]$/i);
+    if (board) controller.board = board[1].trim();
+    if (mac) {
+        const normalized = mac[1].replace(/-/g, ':').toLowerCase();
+        if (normalized !== '00:00:00:00:00:00' && normalized !== 'ff:ff:ff:ff:ff:ff') {
+            if (controller.mac !== normalized) controller.id = undefined;
+            controller.mac = normalized;
+        }
+    }
+    if (board || mac || line.startsWith('[VER:')) {
+        clearTimeout(controllerTimer);
+        controllerTimer = setTimeout(() => void reportController(), 500);
+    }
+};
 
 function reportOpen() {
     if (reportedOpen || !capture('app opened')) return;
@@ -22,6 +78,7 @@ function reportOpen() {
 
 function capture(event, properties = {}) {
     if (readConsent()?.allowed !== true) return false;
+    properties = { ...properties, ...controllerProperties() };
     const source = properties.source;
     if (event === 'job started') analyticsJobs.set(source, { id: crypto.randomUUID(), started: Date.now() });
     if (event.startsWith('job ') || event === 'SD job returned idle') {
@@ -84,6 +141,9 @@ function saveConsent(allowed) {
     if (allowed && allow.disabled) return;
     const previous = readConsent();
     if (!allowed) {
+        controllerGeneration++;
+        controller.id = undefined;
+        lastControllerReport = undefined;
         transport.cancel();
         reportedOpen = false;
         analyticsJobs.clear();
@@ -106,7 +166,7 @@ function saveConsent(allowed) {
         return;
     }
     modal.hide();
-    if (allowed) { transport.resume(); reportOpen(); }
+    if (allowed) { transport.resume(); reportOpen(); void reportController(); }
 }
 
 modal.root.addEventListener('keydown', (event) => {
@@ -124,6 +184,9 @@ allow.addEventListener('click', () => saveConsent(true));
 window.addEventListener('storage', (event) => {
     if ((event.key === consentKey || event.key === null) && readConsent()?.allowed !== true) {
         transport.cancel();
+        controllerGeneration++;
+        controller.id = undefined;
+        lastControllerReport = undefined;
     }
 });
 

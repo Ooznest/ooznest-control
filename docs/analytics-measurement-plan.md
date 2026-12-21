@@ -70,3 +70,16 @@ GitHub Pages deployment succeeded. The separate `control.ooznest.co.uk` hostname
 43 focused tests cover consent denial/withdrawal/storage failure, identity/session handling, milestone/job correlation, masked heatmap opt-in, download routing, configuration settings and job behavior. Browser checks cover the download layout and privacy controls. A real consented local-browser test delivered `$pageview`, `download page viewed`, `download selected` and SDK `$pageleave` events to PostHog; all were visibly marked `environment=development`. Test consent was withdrawn afterwards. No real machine was moved for analytics testing.
 
 Next analysis should wait for updated-build coverage and a useful job sample, then compare activation and retention by platform, controller edition and app version. Investigate missing outcome coverage before publishing a job-success percentage. This change does not synchronize the separate Duet repository.
+
+## Controller adoption, added after the installation audit
+
+Connection responses now capture `[BOARD:...]` and `[MAC:...]` before other response handlers consume them. After notice-version-9 consent, a normalized valid MAC is hashed locally with SHA-256 using the fixed `ooznest-controller:v1:` namespace. Only the resulting `mac:<digest>` goes to PostHog; the raw MAC remains in connection memory and is never persisted by analytics. The same reported MAC produces the same controller ID across platforms. This is pseudonymous, not anonymous, and renewed consent can associate the same controller with a fresh installation ID.
+
+`controller observed` and subsequent app events carry `controller_board`, `controller_id` and `controller_identity_basis`. They retain the installation's existing `distinct_id`: CNC identities do not merge people profiles. Disconnect/reconnect clears connection identity, and async hash results from a previous connection or consent are discarded.
+
+Without a valid MAC or Web Crypto hashing, the fallback is installation UUID plus board model, labelled `installation_board`. Multiple identical USB-only boards on one installation may merge; one board used on several devices may split. Missing board models are `unknown`. No physical identity is invented. Keep these estimates separate from MAC-derived CNC counts, including possible overlap when identity coverage improves during an observation window.
+
+- [Active CNCs, identified and estimated](https://eu.posthog.com/project/344031/insights/Ck8xM7eb), on Adoption and Executive dashboards.
+- [Controller board models in use](https://eu.posthog.com/project/344031/insights/tdGVEoYt), on Adoption, Executive and Engineering dashboards.
+
+Both reports cover the last 30 days, exclude marked development events, and start collecting only with the new code and fresh consent. Board counts describe controller models, not necessarily the CNC machine manufacturer. There is no historical controller-ID backfill. Five additional tests exercise the actual response parser, consistent MAC normalization, USB-only fallback, consent, missing hashing, repeated info queries and disconnect/withdrawal during hashing. Physical devices and native packages have not been tested for this addition.

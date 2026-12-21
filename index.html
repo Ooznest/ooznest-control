@@ -2979,6 +2979,7 @@
                     <ul class="list-disc pl-5 mt-2 space-y-1">
                         <li>App use, sessions, jobs, connections and software updates.</li>
                         <li>Controller type, firmware and updates, alarms, errors and macro command codes.</li>
+                        <li>Board model and a derived controller ID to recognise the same CNC across devices. The raw MAC address stays on your device.</li>
                         <li>PostHog EU groups activity by a random installation ID and estimates location from your IP address.</li>
                     </ul>
                 </details>
@@ -3566,7 +3567,7 @@
         import { BowlCutter } from './js/features/tools/bowl-cutter.js?v=tool-usage-1';
         import { GamepadController } from './js/features/gamepad.js?v=20261214-z-jog';
         import './js/ui/modal.js';
-        import './js/features/analytics.js?v=adoption-2';
+        import './js/features/analytics.js?v=controllers-1';
 
         // Import new modules
         import './js/ui/ui.js';

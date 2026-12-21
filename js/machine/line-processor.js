@@ -92,6 +92,7 @@ class LineProcessor {
         if (!line) return;
         line = line.trim();
         this.lastRxAt = Date.now();
+        window.reportAnalyticsControllerLine?.(line);
         if (/^(Grbl|grblHAL)/i.test(line)) window.jobController?.handleApiStatus?.(line);
 
         window.uiManager?.handleFirmwareIdentification(line);
