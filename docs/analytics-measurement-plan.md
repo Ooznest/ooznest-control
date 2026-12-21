@@ -63,7 +63,7 @@ Heatmaps answer where download visitors click and scroll, not whether machining 
 
 The project heatmap capture URLs list `https://control.ooznest.co.uk/download/` and `https://ooznest.github.io/ooznest-control/download/`. A meaningful map needs consenting visits after deployment; an empty map before then is expected. No paid plan was enabled.
 
-GitHub Pages deployment succeeded. The separate `control.ooznest.co.uk` hostname points to `fallback.ooznest-platform.co.uk` and still returned 404 for the new `download/analytics.js` after the Pages deployment. Its separate publishing/synchronization needs updating by the host administrator; the workflow in this repository does not publish there. The new download consent panel was verified live on GitHub Pages.
+GitHub Pages and `control.ooznest.co.uk` have separate deployments. The live domain uses the Git-connected Cloudflare Worker `ooznest-control`. Cloudflare marked analytics commit `7572255` as skipped; that commit and the preceding analytics commits used `[skip ci]`. Do not use that flag for app changes that need to reach the live domain. A successful Pages deployment alone does not confirm the live domain was updated; verify its deployed analytics module too.
 
 ## Checks and remaining limits
 
