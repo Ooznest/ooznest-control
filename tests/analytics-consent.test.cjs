@@ -79,3 +79,11 @@ test('app milestones deduplicate by consenting installation; job IDs correlate o
     vm.runInContext("saveConsent(false);window.appAnalytics('job started',{source:'stream'})", h.context);
     assert.equal(h.requests.length, bodies.length);
 });
+
+test('reconfirming consent keeps the installation ID; withdrawing then allowing starts fresh', () => {
+    const h = setup(); h.allow(); h.load('js/features/analytics.js');
+    vm.runInContext('saveConsent(true)', h.context);
+    assert.equal(JSON.parse(h.data.get('ooznest.analytics-consent')).installationId, 'existing-install');
+    vm.runInContext('saveConsent(false);saveConsent(true)', h.context);
+    assert.notEqual(JSON.parse(h.data.get('ooznest.analytics-consent')).installationId, 'existing-install');
+});

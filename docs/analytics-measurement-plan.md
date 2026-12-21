@@ -61,10 +61,12 @@ SQL reports have explicit date windows; the dashboard date override does not cha
 
 Heatmaps answer where download visitors click and scroll, not whether machining use lasts. The download page offers a separate unchecked choice. Only that choice loads the PostHog web SDK; session recording is disabled, text/attributes are masked, and URL query strings/fragments are removed. The app shell, G-code editor and machine settings do not use this SDK.
 
-The project heatmap capture URL is restricted to `https://control.ooznest.co.uk/download/`. A meaningful map needs consenting visits after deployment; an empty map before then is expected. No paid plan was enabled.
+The project heatmap capture URLs list `https://control.ooznest.co.uk/download/` and `https://ooznest.github.io/ooznest-control/download/`. A meaningful map needs consenting visits after deployment; an empty map before then is expected. No paid plan was enabled.
+
+GitHub Pages deployment succeeded. The separate `control.ooznest.co.uk` hostname points to `fallback.ooznest-platform.co.uk` and still returned 404 for the new `download/analytics.js` after the Pages deployment. Its separate publishing/synchronization needs updating by the host administrator; the workflow in this repository does not publish there. The new download consent panel was verified live on GitHub Pages.
 
 ## Checks and remaining limits
 
-42 focused tests cover consent denial/withdrawal/storage failure, identity/session handling, milestone/job correlation, masked heatmap opt-in, download routing, configuration settings and job behavior. Browser checks cover the download layout and privacy controls. A real consented local-browser test delivered `$pageview`, `download page viewed`, `download selected` and SDK `$pageleave` events to PostHog; all were visibly marked `environment=development`. Test consent was withdrawn afterwards. No real machine was moved for analytics testing.
+43 focused tests cover consent denial/withdrawal/storage failure, identity/session handling, milestone/job correlation, masked heatmap opt-in, download routing, configuration settings and job behavior. Browser checks cover the download layout and privacy controls. A real consented local-browser test delivered `$pageview`, `download page viewed`, `download selected` and SDK `$pageleave` events to PostHog; all were visibly marked `environment=development`. Test consent was withdrawn afterwards. No real machine was moved for analytics testing.
 
 Next analysis should wait for updated-build coverage and a useful job sample, then compare activation and retention by platform, controller edition and app version. Investigate missing outcome coverage before publishing a job-success percentage. This change does not synchronize the separate Duet repository.

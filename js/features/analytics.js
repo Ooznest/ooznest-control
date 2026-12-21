@@ -82,6 +82,7 @@ function showConsent() {
 
 function saveConsent(allowed) {
     if (allowed && allow.disabled) return;
+    const previous = readConsent();
     if (!allowed) {
         transport.cancel();
         reportedOpen = false;
@@ -94,7 +95,7 @@ function saveConsent(allowed) {
         }
         localStorage.setItem(consentKey, JSON.stringify({
             allowed,
-            installationId: allowed ? crypto.randomUUID() : undefined,
+            installationId: allowed ? previous?.allowed ? previous.installationId : crypto.randomUUID() : undefined,
             version: noticeVersion,
             recordedAt: new Date().toISOString()
         }));
