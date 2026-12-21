@@ -123,6 +123,12 @@ test('USB-only and invalid MAC controllers have an explicit installation-and-boa
     assert.equal(p.controller_identity_basis, 'installation_board');
     assert.equal(p.controller_board, 'Third-Party USB Board');
     assert.equal(p.controller_id, 'installation:existing-install:Third-Party USB Board');
+    h.context.window.ws.type = 'usb';
+    vm.runInContext("window.reportAnalyticsFirmware('grblhal','1.1f+20261212','unknown')", h.context);
+    const firmware = h.requests.at(-1).body.properties;
+    assert.equal(firmware.connection_medium, 'USB');
+    assert.equal(firmware.controller_board, 'Third-Party USB Board');
+    assert.equal(firmware.firmware_version, '1.1f+20261212');
     h.context.window.resetAnalyticsController();
     h.context.window.lineProcessor.processLine('[BOARD:Other Board]');
     await vm.runInContext('reportController()', h.context);

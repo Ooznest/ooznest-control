@@ -19,6 +19,22 @@ function bus() {
         emit(event, value) { [...(this.listeners[event] || [])].forEach(cb => cb(value)); },
         async sendCommand(line) { this.sent.push(line); } };
 }
+
+test('analytics counts correlated homing, jog and work-offset replies without uploading commands', () => {
+    const { Class, context } = load('js/machine/connection-manager.js', 'ConnectionManager');
+    const manager = Object.create(Class.prototype);
+    manager.listeners = {};
+    const events = [];
+    context.window.appAnalytics = (event, properties) => events.push({ event, ...properties });
+    for (const [command, response] of [['$H', 'ok'], ['$HX', 'error:5'], ['$J=G91 X10 F100', 'ok'],
+        ['G10 P0 L20 X0 Y0', 'ok'], ['$100=400', 'ok'], ['G1 X200 F500', 'ok']]) {
+        manager.emit('command-result', { command, response });
+    }
+    assert.deepEqual(events.map(e => [e.action, e.outcome]), [
+        ['homing', 'acknowledged'], ['homing', 'rejected'], ['jogging', 'acknowledged'], ['work_zero', 'acknowledged']]);
+    assert.ok(!JSON.stringify(events).includes('F100'));
+    assert.ok(!JSON.stringify(events).includes('X10'));
+});
 function settings(extra = {}) {
     const { Class, context } = load('js/machine/grbl_settings.js', 'GrblSettings', extra);
     const ws = bus(), output = [], instance = new Class(ws, { writeln: line => output.push(line) });

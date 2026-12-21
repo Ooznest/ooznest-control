@@ -83,3 +83,13 @@ Without a valid MAC or Web Crypto hashing, the fallback is installation UUID plu
 - [Controller board models in use](https://eu.posthog.com/project/344031/insights/tdGVEoYt), on Adoption, Executive and Engineering dashboards.
 
 Both reports cover the last 30 days, exclude marked development events, and start collecting only with the new code and fresh consent. Board counts describe controller models, not necessarily the CNC machine manufacturer. There is no historical controller-ID backfill. Five additional tests exercise the actual response parser, consistent MAC normalization, USB-only fallback, consent, missing hashing, repeated info queries and disconnect/withdrawal during hashing. Physical devices and native packages have not been tested for this addition.
+
+## Shared overview and early CNC actions
+
+The former Executive dashboard is now [Ooznest Control Overview](https://eu.posthog.com/project/344031/dashboard/1106348). Its first tab groups active installation/CNC totals, Ooznest versus other boards, Ooznest USB/Wi-Fi/Ethernet use, early CNC actions, stream versus SD jobs, viewer preferences, other board models, firmware versions, and approximate country/city audience. Detail belongs on secondary tabs, rather than separate executive/engineering views.
+
+`machine command outcome` uses the existing correlated `command-result` replies for homing (`$H` and single-axis variants), jogging (`$J=`), and work-coordinate setting (`G10 L20`). Only action category and reply outcome are sent; no command text, positions or feed rates. The overview calls these **Homing**, **Jogging**, **Setting stock zero**, and **Starting jobs**: practical-use indicators, not a mandatory sequence or a skill score. Protocol acknowledgement is evidence of the command, not independent proof of physical movement or stock accuracy. Job starts keep their existing event. No historic home/zero outcomes are invented.
+
+Controller context now includes USB/network medium and cached firmware properties, so board-specific connection and firmware reports can correlate them after identification. Old events without board metadata remain Unknown rather than being classified as third-party boards. Overview SQL windows use 30 days and exclude marked development traffic. CNC IDs include explicitly approximate installation/board fallbacks where noted; they are not identified people.
+
+Saved overview insights: board mix `FVHvD5Xx`, Ooznest connections `7lbcwXd3`, early actions `OF47A8Ws`, job source `XqO8NvZ0`, viewer choices `FVbTMSry`, other boards `c4PunSFn`, latest firmware per observed ID `MZ9FOisG`, identified CNC total `o8UdjI9r`, and city audience `rwR2PC7p`.

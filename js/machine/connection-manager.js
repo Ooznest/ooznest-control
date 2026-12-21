@@ -1241,6 +1241,17 @@ export class ConnectionManager {
     }
 
     emit(event, data) {
+        if (event === 'command-result' && typeof data?.command === 'string') {
+            const command = data.command.trim();
+            const action = /^\$H(?:[XYZABC])?$/i.test(command) ? 'homing'
+                : /^\$J=/i.test(command) ? 'jogging'
+                : /^G10\b/i.test(command) && /\bL20\b/i.test(command) ? 'work_zero' : null;
+            if (action && /^(?:ok|error:\s*\d+)$/i.test(data.response?.trim() || '')) {
+                window.appAnalytics?.('machine command outcome', {
+                    action, outcome: /^ok$/i.test(data.response.trim()) ? 'acknowledged' : 'rejected'
+                });
+            }
+        }
         if (event === 'connect' || (event === 'error' && !this.isConnected)) {
             const transport = ['usb', 'webserial', 'websocket', 'telnet'].includes(this.type) ? this.type : 'other';
             const medium = transport === 'usb' || transport === 'webserial' ? 'USB' : 'unknown';

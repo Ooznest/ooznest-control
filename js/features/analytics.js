@@ -21,7 +21,9 @@ function controllerProperties() {
     const choice = readConsent();
     if (choice?.allowed !== true) return {};
     const board = controller.board || 'unknown';
-    return { controller_board: board,
+    const type = window.ws.type;
+    const medium = ['usb', 'webserial'].includes(type) ? 'USB' : window.ws.analyticsNetworkMedium || 'unknown';
+    return { ...controller.firmware, controller_board: board, connection_medium: medium,
         controller_id: controller.id || `installation:${choice.installationId}:${board}`,
         controller_identity_basis: controller.id ? 'mac_sha256' : 'installation_board' };
 }
@@ -117,6 +119,7 @@ window.reportAnalyticsFirmware = (family, version, buildSource) => {
         /^(?:\d{8}|\d+(?:\.\d+){1,3}[a-z]?(?:[-+]\d{8}|-?(?:beta|rc)\d+)?)$/i.test(version)
         ? version : 'unknown';
     const properties = { controller_family: family, firmware_version: firmwareVersion, build_source: buildSource };
+    controller.firmware = properties;
     const key = JSON.stringify(properties);
     if (lastFirmwareReport !== key && capture('controller firmware detected', properties)) lastFirmwareReport = key;
 };
